@@ -264,6 +264,7 @@ class _RecordWithBlock(_Record):
         if not self:
             return None
 
+        # TODO EIP1559: introduce blob field which stores rlp and construct via from_raw(rlp).
         neon_tx = NeonTxModel(
             tx_type=self.tx_type,
             neon_tx_hash=self.neon_sig,
@@ -271,7 +272,7 @@ class _RecordWithBlock(_Record):
             to_address=self.to_addr,
             contract=self.contract,
             nonce=self.nonce,
-            gas_price=self.gas_price,
+            gas_price_legacy=self.gas_price,
             gas_limit=self.gas_limit,
             value=self.value,
             call_data=self.calldata,

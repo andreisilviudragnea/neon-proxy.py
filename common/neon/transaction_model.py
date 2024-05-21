@@ -1,34 +1,34 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal, Optional, Union
+from typing import Union, Any
 
 from typing_extensions import Self
 
 from ..ethereum.bin_str import EthBinStr, EthBinStrField
 from ..ethereum.hash import EthTxHash, EthTxHashField, EthAddressField, EthAddress
 from ..ethereum.transaction import EthTx
-from ..utils.cached import cached_property, cached_method
+from ..utils.cached import cached_method
 from ..utils.format import str_fmt_object
 from ..utils.pydantic import BaseModel, HexUIntField
 
-from pydantic import Field, PlainSerializer, PlainValidator, model_validator
+from pydantic import Field
 
 _TX_MODEL_EXCLUDE_LIST= {
     0: set(["max_priority_fee_per_gas", "max_fee_per_gas", "chain_id"]),
-    2: set("gas_price")
+    2: set(["gas_price"])
 }
 
 class NeonTxModel(BaseModel):
     tx_type: HexUIntField
-    chain_id: Optional[HexUIntField]
+    chain_id: HexUIntField | None = Field(default=None)
     neon_tx_hash: EthTxHashField
     from_address: EthAddressField
     to_address: EthAddressField
     contract: EthAddressField
     nonce: HexUIntField
-    gas_price_legacy: Optional[HexUIntField] = Field(serialization_alias="gas_price")
-    max_priority_fee_per_gas: Optional[HexUIntField]
-    max_fee_per_gas: Optional[HexUIntField]
+    gas_price_legacy: HexUIntField | None = Field(default=None, serialization_alias="gas_price")
+    max_priority_fee_per_gas: HexUIntField | None = Field(default=None)
+    max_fee_per_gas: HexUIntField | None = Field(default=None)
     gas_limit: HexUIntField
     value: HexUIntField
     call_data: EthBinStrField
@@ -39,8 +39,7 @@ class NeonTxModel(BaseModel):
 
     error: str | None = None
 
-    @model_validator(mode="after")
-    def check_gas_price_fields_and_transaction_type(self) -> Self:
+    def model_post_init(self, _ctx: Any) -> None:
         if self.tx_type not in (0, 2):
             raise ValueError("Unsupported transaction type.")
         if self.tx_type == 0:
@@ -58,15 +57,14 @@ class NeonTxModel(BaseModel):
     @classmethod
     def default(cls) -> Self:
         return cls(
-            # Let us use the DynamicGas as a default.
-            tx_type=2,
+            # TODO EIP1559: use tx_type=2 when ready.
+            tx_type=0,
             neon_tx_hash=EthTxHash.default(),
             from_address=EthAddress.default(),
             to_address=EthAddress.default(),
             contract=EthAddress.default(),
             nonce=0,
-            max_priority_fee_per_gas=0,
-            max_fee_per_gas=0,
+            gas_price_legacy=0,
             gas_limit=0,
             value=0,
             call_data=EthBinStr.default(),
@@ -104,16 +102,14 @@ class NeonTxModel(BaseModel):
 
             return cls(
                 error=str(exc),
-                # Let us use the DynamicGas as a default.
-                tx_type=2,
+                # TODO EIP1559: use tx_type=2 when ready.
+                tx_type=0,
                 neon_tx_hash=EthTxHash.default(),
                 from_address=EthAddress.default(),
                 to_address=EthAddress.default(),
                 contract=EthAddress.default(),
                 nonce=0,
-                gas_price_legacy=None,
-                max_priority_fee_per_gas=0,
-                max_fee_per_gas=0,
+                gas_price_legacy=0,
                 gas_limit=0,
                 value=0,
                 call_data=EthBinStr.default(),
@@ -170,15 +166,13 @@ class NeonTxModel(BaseModel):
     def _from_tx_hash(cls, neon_tx_hash: EthTxHash) -> Self:
         return cls(
             neon_tx_hash=neon_tx_hash,
-            # default:
+            # TODO EIP1559: use tx_type=2 when ready.
             tx_type=2,
             from_address=EthAddress.default(),
             to_address=EthAddress.default(),
             contract=EthAddress.default(),
             nonce=0,
-            gas_price_legacy=None,
-            max_priority_fee_per_gas=0,
-            max_fee_per_gas=0,
+            gas_price_legacy=0,
             gas_limit=0,
             value=0,
             call_data=EthBinStr.default(),

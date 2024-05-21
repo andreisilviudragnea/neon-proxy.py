@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from typing import Final, List, Tuple, Union
+from typing import Final
 
 import eth_keys
 import rlp
 from eth_hash.auto import keccak
 from typing_extensions import Self
-
-from common.utils.pydantic import BaseModel
 
 from .errors import EthError
 from ..utils.cached import cached_property, cached_method
@@ -189,7 +187,7 @@ class EthDynamicGasTxPayload(rlp.Serializable):
     to_address: bytes
     value: int
     call_data: bytes
-    access_list: List[Tuple[int, List[int]]]
+    access_list: list[tuple[int, list[bytes]]]
     v: int
     r: int
     s: int
@@ -298,7 +296,7 @@ class EthDynamicGasTxPayload(rlp.Serializable):
 
 class EthTx:
     type: int
-    payload: Union[EthLegacyTxPayload, EthDynamicGasTxPayload]
+    payload: EthLegacyTxPayload | EthDynamicGasTxPayload
 
     def __init__(self, *args, **kwargs):
         tx_type = kwargs.pop("type", 0)
@@ -312,7 +310,7 @@ class EthTx:
             elif tx_type == 2:
                 payload_cls = EthDynamicGasTxPayload
             else:
-                raise TypeError(f"Invalid transaction type specified: {tx_type}")
+                raise ValueError(f"Invalid transaction type specified: {tx_type}")
             self.payload = payload_cls(*args, **kwargs)
 
     @classmethod
@@ -327,15 +325,16 @@ class EthTx:
         if tx_type <= 0x7f:
             # Typed transaction.
             if tx_type not in (0, 2):
-                raise TypeError(f"Invalid transaction type parsed: {tx_type}")
+                raise ValueError(f"Invalid transaction type parsed: {tx_type}")
             if tx_type == 0:
+                # Legacy transaction in the envelope form.
                 payload_cls = EthLegacyTxPayload
             else:
                 payload_cls = EthDynamicGasTxPayload
             # Remove the first byte, so the `s` contains rlp bytes only.
             s = s[1:]
         else:
-            # Legacy transaction.
+            # Plain legacy transaction (non-enveloped).
             tx_type = 0
             payload_cls = EthLegacyTxPayload
         
