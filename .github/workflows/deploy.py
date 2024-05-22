@@ -504,7 +504,7 @@ def run_workflow(
     return resp
 
 
-def wait_for_run_completion(session: requests.Session, run_id: int, timeout: int = 1000):
+def wait_for_run_completion(session: requests.Session, run_id: int, timeout: int = 1500):
     """
     Wait for run execution completion within a timeout.
     """

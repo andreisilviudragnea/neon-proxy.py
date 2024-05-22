@@ -432,7 +432,7 @@ jobs:
           --run_number=${{env.GITHUB_RUN_NUMBER}} \
           --proxy_tag=${{ needs.build-image.outputs.proxy_tag }}
   trigger-tracer-tests:
-    if: contains(github.event.pull_request.labels.*.name, 'runTracerTests') || ${{ github.event.inputs.trigger_tracer_tests == 'true' }}
+    if: contains(github.event.pull_request.labels.*.name, 'runTracerTests') || ${{ inputs.trigger_tracer_tests == 'true' }}
     needs: build-image
     runs-on: test-runner
     steps:
