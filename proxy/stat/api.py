@@ -7,6 +7,11 @@ from common.utils.pydantic import BaseModel
 STATISTIC_ENDPOINT = "/api/v1/statistic/"
 
 
+class OpResourceBalanceData(BaseModel):
+    sol_balance: int
+    neon_balance: int
+
+
 class TxDoneData(BaseModel):
     time_nsec: int
 

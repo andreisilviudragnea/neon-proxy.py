@@ -67,6 +67,7 @@ class NeonProxyApp:
             core_api_client=core_api_client,
             sol_client=sol_client,
             mp_client=mp_client,
+            stat_client=stat_client,
         )
 
         # Init Mempool

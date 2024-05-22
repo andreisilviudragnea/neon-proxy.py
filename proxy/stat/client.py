@@ -4,23 +4,30 @@ from common.app_data.client import AppDataClient
 from common.config.config import Config
 from common.stat.api import RpcCallData
 from common.stat.client import BaseStatClient, RpcStatClient
-from .api import STATISTIC_ENDPOINT, TxDoneData, TxFailData, TxPoolData
+from .api import OpResourceBalanceData, STATISTIC_ENDPOINT, TxDoneData, TxFailData, TxPoolData
+from ..base.op_client import OpResourceClient
 
 
 class StatClient(AppDataClient, BaseStatClient, RpcStatClient):
     def __init__(self, cfg: Config) -> None:
         AppDataClient.__init__(self, cfg)
         BaseStatClient.__init__(self, cfg)
+        OpResourceClient.__init__(self, cfg)
         RpcStatClient.__init__(self)
         self.connect(host="127.0.0.1", port=cfg.stat_port, path=STATISTIC_ENDPOINT)
 
     async def start(self) -> None:
         await AppDataClient.start(self)
         await BaseStatClient.start(self)
+        await OpResourceClient.start(self)
 
     async def stop(self) -> None:
         await AppDataClient.stop(self)
         await BaseStatClient.stop(self)
+        await OpResourceClient.stop(self)
+
+    def commit_op_resource_balance(self, data: OpResourceBalanceData) -> None:
+        self._put_to_queue(self._commit_op_resource_balance, data)
 
     def commit_tx_done(self, data: TxDoneData) -> None:
         self._put_to_queue(self._commit_tx_done, data)
@@ -30,6 +37,9 @@ class StatClient(AppDataClient, BaseStatClient, RpcStatClient):
 
     def commit_tx_pool(self, data: TxPoolData) -> None:
         self._put_to_queue(self._commit_tx_pool, data)
+
+    @AppDataClient.method(name="commitOpResourceBalance")
+    async def _commit_op_resource_balance(self, data: OpResourceBalanceData) -> None: ...
 
     @AppDataClient.method(name="commitRpcCall")
     async def _commit_rpc_call(self, data: RpcCallData) -> None: ...

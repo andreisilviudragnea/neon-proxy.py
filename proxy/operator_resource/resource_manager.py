@@ -24,6 +24,7 @@ from .key_info import OpSignerInfo, OpHolderInfo
 from .server_abc import OpResourceComponent
 from .transaction_list_signer import OpTxListSigner
 from ..base.op_api import OpResourceModel
+from ..stat.api import OpResourceBalanceData
 
 _LOG = logging.getLogger(__name__)
 
@@ -52,6 +53,8 @@ class OpResourceMng(OpResourceComponent):
         self._last_signer_idx = 0
 
         self._stop_event = asyncio.Event()
+        self._balance_stat_event = asyncio.Event()
+        self._balance_stat_task: asyncio.Task | None = None
         self._refresh_signer_task: asyncio.Task | None = None
         self._activate_signer_task: asyncio.Task | None = None
 
@@ -60,6 +63,7 @@ class OpResourceMng(OpResourceComponent):
         return SolWatchTxSession(self._cfg, self._sol_client)
 
     async def start(self) -> None:
+        self._balance_stat_task = asyncio.create_task(self._balance_stat_loop())
         self._refresh_signer_task = asyncio.create_task(self._refresh_signer_loop())
         self._activate_signer_task = asyncio.create_task(self._activate_signer_loop())
         self._holder_size = self._cfg.holder_size
@@ -71,6 +75,9 @@ class OpResourceMng(OpResourceComponent):
             await self._refresh_signer_task
         if self._activate_signer_task:
             await self._activate_signer_task
+        if self._balance_stat_task:
+            self._balance_stat_event.set()
+            await self._balance_stat_task
 
     def get_resource(self, chain_id: int | None) -> OpResourceModel:
         if not (op_signer_list := list(self._active_signer_dict.values())):
@@ -120,6 +127,37 @@ class OpResourceMng(OpResourceComponent):
             else:
                 _LOG.debug("disable resource: %s", op_resource)
                 op_signer.disabled_holder_list.append(op_holder)
+
+            self._balance_stat_event.set()
+
+    async def _balance_stat_loop(self) -> None:
+        while True:
+            await asyncio.wait(
+                [self._stop_event.wait(), self._balance_stat_event.wait()], return_when=asyncio.FIRST_COMPLETED
+            )
+
+            if self._stop_event.is_set():
+                break
+
+            self._balance_stat_event.clear()
+            signer_keys = self.get_signer_key_list()
+
+            if not signer_keys:
+                await asyncio.wait_for(self._stop_event.wait(), 1)
+                continue
+
+            try:
+                owner = signer_keys[0]
+                neon_address = NeonAccount.from_private_key(owner.secret, 0).eth_address
+                neon_account = await self._core_api_client.get_neon_account(neon_address)
+                sol_balance = await self._sol_client.get_balance(owner.pubkey)
+
+                self._stat_client.commit_op_resource_balance(
+                    OpResourceBalanceData(sol_balance=sol_balance, neon_balance=neon_account.balance)
+                )
+
+            except BaseException as exc:
+                _LOG.error("error on operator balance stat", exc_info=exc)
 
     def get_token_address(self, owner: SolPubKey, chain_id: int) -> tuple[EthAddress, SolPubKey]:
         with logging_context(opkey=self._opkey(owner)):

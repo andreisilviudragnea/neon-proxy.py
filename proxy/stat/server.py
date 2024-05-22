@@ -6,7 +6,21 @@ from common.stat.api import RpcCallData
 from common.stat.metric import StatRegistry, StatSummary, StatGauge
 from common.stat.prometheus import PrometheusServer
 from common.utils.process_pool import ProcessPool
-from .api import STATISTIC_ENDPOINT, TxPoolData, TxFailData, TxDoneData
+from .api import OpResourceBalanceData, STATISTIC_ENDPOINT, TxPoolData, TxFailData, TxDoneData
+
+class OpResourceStatApi(AppDataApi):
+    name: ClassVar[str] = "ProxyStatistic::OpResource"
+
+    def __init__(self, registry: StatRegistry):
+        super().__init__()
+        self._op_res_sol_balance = StatGauge("op_res_sol_balance", "Operator resource SOL balance", registry=registry)
+        self._op_res_neon_balance = StatGauge("op_res_neon_balance", "Operator resource NEON balance", registry=registry)
+
+    @AppDataApi.method(name="commitOpResourceBalance")
+    def on_op_res_balance(self, data: OpResourceBalance) -> None:
+        label = {}
+        self._op_res_sol_balance.set(label, data.sol_balance)
+        self._op_res_neon_balance.set(label, data.neon_balance)
 
 
 class RpcStatApi(AppDataApi):
@@ -70,6 +84,7 @@ class MetricServer(AppDataServer):
         self.listen(host="127.0.0.1", port=self._cfg.stat_port)
 
     def _register_handler_list(self) -> None:
+        self._add_api(OpResourceStatApi(self._registry))
         self._add_api(RpcStatApi(self._registry))
         self._add_api(TxPoolStatApi(self._registry))
         super()._register_handler_list()
